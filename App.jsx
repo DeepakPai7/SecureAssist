@@ -1,14 +1,25 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import CryptoJS from "crypto-js";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Interface, Wallet, keccak256, toUtf8Bytes } from "ethers";
 import HelpTooltip from "@/components/HelpTooltip";
 import DocumentLocker from "@/components/DocumentLocker";
-import SecurityInspector from "@/components/SecurityInspector";
-import VerifyReceiptModal from "@/components/VerifyReceiptModal";
+import SecurityAuditDrawer from "@/src/components/security/SecurityAuditDrawer";
+import ReceiptVerifierModal from "@/src/components/security/ReceiptVerifierModal";
+import {
+  decryptVaultPayload,
+  encryptVaultPayload,
+  safeSetLocalStorageItem,
+  sha256Hex,
+} from "@/src/security/cryptoVault";
+import {
+  IDENTITY_REGISTRY_ABI,
+  MOCK_CONTRACT_ADDRESS,
+  anchorSaltedSubmissionReceipt,
+} from "@/src/security/polygonLedger";
+import { useVaultAutoLock } from "@/src/security/useVaultAutoLock";
 import { SUPPORTED_LANGUAGES, getTranslation } from "@/lib/i18n";
-import { downloadOfficialReceiptPdf, maskSensitiveValue } from "@/lib/receiptPdf";
+import { downloadOfficialReceiptPdf } from "@/lib/receiptPdf";
 import {
   SCHEME_CATALOG,
   evaluateSchemeEligibility,
@@ -18,13 +29,6 @@ import {
 const STORAGE_ENCRYPTED_KEY = "secureAssist.encryptedVault";
 const STORAGE_RECEIPT_KEY = "secureAssist.blockchainReceipt";
 const STORAGE_LEDGER_KEY = "secureAssist.polygonLedger";
-const MOCK_CONTRACT_ADDRESS = "0x71C9A84F3E12b409D8f21A6E5C03b981F44d9A4F";
-
-const IDENTITY_REGISTRY_ABI = [
-  "function storeIdentityHash(bytes32 dataHash) external",
-  "function verifyIdentityHash(address owner, bytes32 dataHash) external view returns (bool)",
-  "event IdentityHashStored(address indexed owner, bytes32 indexed dataHash, uint256 timestamp)",
-];
 
 const GOVERNMENT_SERVICES = SCHEME_CATALOG;
 
@@ -122,28 +126,18 @@ function mapVaultToPortalForm(vault) {
 }
 
 /**
- * 1. Cryptography (AES-256):
- * Encrypts the user's profile JSON using AES-256 and the user's Passphrase.
+ * 1. Cryptography (PBKDF2-HMAC-SHA256 + AES-256-CBC + Encrypt-then-MAC):
+ * Delegated to src/security/cryptoVault.js
  */
 function encryptProfileAES256(profileData, passphrase) {
-  const jsonPayload = JSON.stringify(profileData);
-  return CryptoJS.AES.encrypt(jsonPayload, passphrase).toString();
+  return encryptVaultPayload(profileData, passphrase);
 }
 
 /**
- * Decrypts AES-256 ciphertext back into the profile JSON object.
+ * Verifies HMAC-SHA256 in constant time and decrypts AES-256-CBC envelope.
  */
 function decryptProfileAES256(encryptedString, passphrase) {
-  const bytes = CryptoJS.AES.decrypt(encryptedString, passphrase);
-  const decryptedText = bytes.toString(CryptoJS.enc.Utf8);
-  if (!decryptedText) {
-    throw new Error("Incorrect passphrase. Decryption failed.");
-  }
-  const parsed = JSON.parse(decryptedText);
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error("Decrypted payload is invalid.");
-  }
-  return { parsed, decryptedText };
+  return decryptVaultPayload(encryptedString, passphrase);
 }
 
 /**
@@ -151,7 +145,7 @@ function decryptProfileAES256(encryptedString, passphrase) {
  * Generates a 0x-prefixed bytes32 SHA-256 hash of the provided string.
  */
 function generateSHA256Hash(data) {
-  return `0x${CryptoJS.SHA256(data).toString(CryptoJS.enc.Hex)}`;
+  return sha256Hex(data);
 }
 
 /**
@@ -274,6 +268,36 @@ export default function App() {
   const highlightTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
 
+  const handleAutoLockPurge = useCallback((reason) => {
+    setVaultInput(INITIAL_VAULT);
+    setEligibilityProfile(null);
+    setDecryptedVault(null);
+    setPortalForm(INITIAL_PORTAL);
+    setPortalDocs({});
+    setPortalStatus("");
+    setApiSetuResult(null);
+    setPassphrase("");
+    setDecryptPassphrase("");
+    setDecryptError("");
+    setOcrResetSignal((n) => n + 1);
+    setView((prevView) => (prevView === "portal" ? "dashboard" : prevView));
+    setSessionWipeNotice(
+      reason === "INACTIVITY_TIMEOUT"
+        ? "Auto-Lock: Decrypted Vault state was purged after 3 minutes of inactivity. Enter your passphrase to unlock again."
+        : "Vault locked and decrypted RAM cleared.",
+    );
+  }, []);
+
+  const isVaultUnlocked = Boolean(decryptedVault || eligibilityProfile);
+  const {
+    secondsRemaining: autoLockSeconds,
+    isScreenBlurred,
+    dismissScreenBlur,
+  } = useVaultAutoLock({
+    isUnlocked: isVaultUnlocked,
+    onAutoLock: handleAutoLockPurge,
+  });
+
   useEffect(() => {
     // Load ONLY the AES-256 encrypted string, blockchain receipt, and non-PII ledger from localStorage
     try {
@@ -352,19 +376,7 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToastMessage(""), 4500);
   }
 
-  function recordSubmissionToLedger(fullReceipt, formSnapshot, apiReqId) {
-    const ledgerEntry = {
-      transactionHash: fullReceipt.transactionHash,
-      formDataHash: fullReceipt.formDataHash,
-      blockNumber: fullReceipt.blockNumber,
-      contractAddress: fullReceipt.contractAddress,
-      network: fullReceipt.network,
-      serviceTitle: fullReceipt.serviceTitle,
-      apiSetuRequestId: apiReqId || null,
-      maskedCitizen: `${formSnapshot?.name || "Citizen"} (${maskSensitiveValue(formSnapshot?.aadhaar, 4)})`,
-      timestamp: fullReceipt.submittedAt || fullReceipt.timestamp,
-    };
-
+  function recordSubmissionToLedger(ledgerEntry) {
     setLedgerRecords((prev) => {
       const next = [ledgerEntry, ...prev].slice(0, 15);
       try {
@@ -427,14 +439,8 @@ export default function App() {
       );
 
       // Persist ONLY the encrypted ciphertext and blockchain receipt (NEVER plaintext)
-      try {
-        window.localStorage.setItem(STORAGE_ENCRYPTED_KEY, pendingTx.ciphertext);
-        window.localStorage.setItem(STORAGE_RECEIPT_KEY, JSON.stringify(receipt));
-      } catch {
-        throw new Error(
-          "Encrypted vault exceeded browser localStorage quota. Remove a large document or re-upload smaller images.",
-        );
-      }
+      safeSetLocalStorageItem(STORAGE_ENCRYPTED_KEY, pendingTx.ciphertext);
+      safeSetLocalStorageItem(STORAGE_RECEIPT_KEY, JSON.stringify(receipt));
 
       setEncryptedData(pendingTx.ciphertext);
       setOnChainRecord(receipt);
@@ -459,6 +465,8 @@ export default function App() {
   function handleWipeLocalSession() {
     window.localStorage.removeItem(STORAGE_ENCRYPTED_KEY);
     window.localStorage.removeItem(STORAGE_RECEIPT_KEY);
+    window.localStorage.removeItem(STORAGE_LEDGER_KEY);
+    setLedgerRecords([]);
     setEncryptedData("");
     setOnChainRecord(null);
     setVaultSuccess(false);
@@ -526,15 +534,29 @@ export default function App() {
 
   function handleSimulateTampering() {
     if (!encryptedData) return;
-    const tampered =
-      encryptedData.slice(0, -1) + (encryptedData.endsWith("A") ? "B" : "A");
+    let tampered = "";
+    try {
+      const parsed = JSON.parse(encryptedData);
+      if (parsed && typeof parsed === "object" && parsed.ciphertext) {
+        const ct = String(parsed.ciphertext);
+        parsed.ciphertext = ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A");
+        tampered = JSON.stringify(parsed);
+      }
+    } catch {
+      tampered =
+        encryptedData.slice(0, -1) + (encryptedData.endsWith("A") ? "B" : "A");
+    }
+    if (!tampered) {
+      tampered =
+        encryptedData.slice(0, -1) + (encryptedData.endsWith("A") ? "B" : "A");
+    }
     window.localStorage.setItem(STORAGE_ENCRYPTED_KEY, tampered);
     setEncryptedData(tampered);
     setAlertModal({
       tone: "warning",
       title: "Encrypted Vault Tampered (Simulation)",
       message:
-        "1 character of the stored AES-256 ciphertext was altered. Click any service card to verify that blockchain integrity protection blocks autofill.",
+        "1 character of the stored AES-256 ciphertext was altered. Click any service card to verify that HMAC-SHA256 & blockchain integrity protection blocks autofill.",
     });
   }
 
@@ -670,14 +692,20 @@ export default function App() {
       // Trigger instant Mock API Setu / DigiLocker verification on open
       runApiSetuVerification(normalizedVault, normalizedVault.documents, targetService);
     } catch (err) {
-      if (err?.message === "Data Integrity Compromised!") {
+      if (
+        err?.message === "TAMPERING_DETECTED" ||
+        err?.message === "Data Integrity Compromised!"
+      ) {
         setShowPassphraseModal(false);
         setDecryptPassphrase("");
         setPendingServiceCard(null);
         setAlertModal({
           tone: "error",
-          title: "Verification Failed",
-          message: "Data Integrity Compromised!",
+          title: "Verification Failed · TAMPERING_DETECTED",
+          message:
+            err?.message === "TAMPERING_DETECTED"
+              ? "TAMPERING_DETECTED: Encrypt-then-MAC (HMAC-SHA256) authentication failed. Decryption refused."
+              : "Data Integrity Compromised!",
         });
         return;
       }
@@ -712,31 +740,21 @@ export default function App() {
         selectedService,
       );
 
-      // 1. Generate SHA-256 hash of the current form data + attached docs + timestamp
-      const timestamp = new Date().toISOString();
-      const formSnapshotWithTimestamp = JSON.stringify({
-        service: selectedService.id,
-        ...filledForm,
-        attachedDocuments: Object.keys(docs),
-        apiSetuRequestId: apiVerification?.requestId,
-        timestamp,
-      });
-      const formDataHash = generateSHA256Hash(formSnapshotWithTimestamp);
-
-      // 2. Simulate Polygon Testnet transaction via ethers.js
+      const encryptedPayload =
+        encryptedData || window.localStorage.getItem(STORAGE_ENCRYPTED_KEY) || "";
       const portalSigner = Wallet.createRandom().address;
-      const receipt = await simulateStoreHashOnBlockchain(formDataHash, portalSigner);
-      const fullReceipt = {
-        ...receipt,
-        network: "Polygon Testnet (Amoy Simulated)",
-        serviceTitle: selectedService.title,
-        formDataHash,
-        timestamp,
-      };
+      const { receipt: fullReceipt, ledgerEntry } =
+        await anchorSaltedSubmissionReceipt({
+          encryptedPayload,
+          mockApiSetuToken: apiVerification?.requestId || "APIS-SANDBOX",
+          schemeId: selectedService.id,
+          schemeTitle: selectedService.title,
+          signerAddress: portalSigner,
+        });
 
       setPortalReceipt(fullReceipt);
       setPortalTxPopup(fullReceipt);
-      recordSubmissionToLedger(fullReceipt, filledForm, apiVerification?.requestId);
+      recordSubmissionToLedger(ledgerEntry);
       setToastMessage("Form filled securely! Please complete the OTP to submit.");
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       toastTimerRef.current = setTimeout(() => setToastMessage(""), 5500);
@@ -762,31 +780,23 @@ export default function App() {
 
     setIsAnchoringPortalTx(true);
     try {
-      const submittedAt = new Date().toISOString();
-      const submissionSnapshot = JSON.stringify({
-        service: selectedService.id,
-        ...portalForm,
-        attachedDocuments: Object.keys(portalDocs || {}),
-        apiSetuRequestId: apiSetuResult?.requestId || null,
-        submittedAt,
-      });
-      const formDataHash = generateSHA256Hash(submissionSnapshot);
+      const encryptedPayload =
+        encryptedData || window.localStorage.getItem(STORAGE_ENCRYPTED_KEY) || "";
       const portalSigner = Wallet.createRandom().address;
-      const receipt = await simulateStoreHashOnBlockchain(formDataHash, portalSigner);
-      const fullReceipt = {
-        ...receipt,
-        network: "Polygon Testnet (Amoy Simulated)",
-        serviceTitle: selectedService.title,
-        formDataHash,
-        timestamp: submittedAt,
-        submittedAt,
-      };
+      const { receipt: fullReceipt, ledgerEntry } =
+        await anchorSaltedSubmissionReceipt({
+          encryptedPayload,
+          mockApiSetuToken: apiSetuResult?.requestId || "APIS-SANDBOX",
+          schemeId: selectedService.id,
+          schemeTitle: selectedService.title,
+          signerAddress: portalSigner,
+        });
 
       setPortalReceipt(fullReceipt);
       setPortalTxPopup(fullReceipt);
-      recordSubmissionToLedger(fullReceipt, portalForm, apiSetuResult?.requestId);
+      recordSubmissionToLedger(ledgerEntry);
       setPortalStatus(
-        `Application submitted for ${name} (PAN: ${pan}) on ${selectedService.title}. Polygon Proof-of-Submission anchored (${receipt.transactionHash.slice(0, 14)}…).`,
+        `Application submitted for ${name} (PAN: ${pan}) on ${selectedService.title}. Polygon Proof-of-Submission anchored (${fullReceipt.mockTxId.slice(0, 14)}…).`,
       );
     } finally {
       setIsAnchoringPortalTx(false);
@@ -2164,10 +2174,25 @@ export default function App() {
               </section>
 
               {/* Collapsible Live 3-Layer Security Inspector */}
-              <SecurityInspector
+              <SecurityAuditDrawer
                 encryptedCiphertext={encryptedData}
                 apiSetuResult={apiSetuResult}
                 polygonReceipt={portalReceipt}
+                isVaultUnlocked={isVaultUnlocked}
+                autoLockSeconds={autoLockSeconds}
+                onImportVaultBackup={({ rawEnvelope, parsedProfile }) => {
+                  const normalizedVault = {
+                    ...INITIAL_VAULT,
+                    ...parsedProfile,
+                    documents: parsedProfile?.documents || {},
+                  };
+                  setEncryptedData(rawEnvelope);
+                  setVaultSuccess(true);
+                  setEligibilityProfile(normalizedVault);
+                  setDecryptedVault(normalizedVault);
+                  setPortalForm(mapVaultToPortalForm(normalizedVault));
+                  setPortalDocs(normalizedVault.documents);
+                }}
               />
             </div>
           </div>
@@ -2261,11 +2286,52 @@ export default function App() {
       )}
 
       {/* VERIFY RECEIPT INTEGRITY MODAL */}
-      <VerifyReceiptModal
+      <ReceiptVerifierModal
         open={showVerifyModal}
         onClose={() => setShowVerifyModal(false)}
         ledgerRecords={ledgerRecords}
       />
+
+      {/* ANTI-SHOULDER-SURFING PRIVACY SHIELD (visibilitychange) */}
+      {isScreenBlurred && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="privacy-shield-title"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 px-4 backdrop-blur-2xl"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-7 text-center text-white shadow-2xl">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/40">
+              🛡️
+            </div>
+            <h2 id="privacy-shield-title" className="text-lg font-bold">
+              Privacy Shield Active
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              Sensitive citizen fields were automatically masked when you switched tabs or minimized the browser window.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={dismissScreenBlur}
+                className="cursor-pointer rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                Resume & Reveal Screen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dismissScreenBlur();
+                  handleWipeLocalSession();
+                }}
+                className="cursor-pointer rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-2.5 text-xs font-bold text-rose-200 transition hover:bg-rose-500/20"
+              >
+                Wipe Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SIMULATED METAMASK TRANSACTION POPUP */}
       {pendingTx && (

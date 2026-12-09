@@ -1,8 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { DOCUMENT_SPECS, optimizeDocumentImage } from "@/lib/imageAutoSizer";
-import { OCR_SUPPORTED_KEYS, extractDocumentFields } from "@/lib/ocrExtractor";
+import { DOCUMENT_SPECS, sanitizeAndOptimizeDocument } from "@/src/security/fileSanitizer";
+import {
+  OCR_SUPPORTED_KEYS,
+  extractFieldsFromImage,
+  wipeOcrMemory,
+} from "@/src/security/ocrExtractor";
 
 /**
  * Client-side Encrypted Document Locker, HTML5 Canvas Auto-Sizer,
@@ -23,7 +27,7 @@ export default function DocumentLocker({
 
   // Purge all raw OCR text and volatile extractions immediately on encryption or session wipe
   useEffect(() => {
-    setVolatileOcrByDoc({});
+    setVolatileOcrByDoc((prev) => wipeOcrMemory({ ...prev }));
     setOcrStatus({ key: "", progress: 0 });
     setAppliedOcrKey("");
   }, [ocrResetSignal]);
@@ -38,15 +42,15 @@ export default function DocumentLocker({
     setAppliedOcrKey("");
 
     try {
-      const optimized = await optimizeDocumentImage(file, specKey);
+      const optimized = await sanitizeAndOptimizeDocument(file, specKey);
       onUpdateDocument(specKey, optimized);
       setProcessingKey("");
 
-      if (OCR_SUPPORTED_KEYS.includes(specKey)) {
+      if (OCR_SUPPORTED_KEYS.includes(specKey) && optimized.mimeType !== "application/pdf") {
         setOcrStatus({ key: specKey, progress: 5 });
         try {
-          const ocrResult = await extractDocumentFields(
-            optimized.dataUrl,
+          const ocrResult = await extractFieldsFromImage(
+            file,
             specKey,
             (pct) => setOcrStatus({ key: specKey, progress: pct }),
           );
@@ -65,7 +69,7 @@ export default function DocumentLocker({
         }
       }
     } catch (err) {
-      setUploadError(err?.message || "Could not optimize image.");
+      setUploadError(err?.message || "Could not sanitize or optimize document.");
       setProcessingKey("");
       setOcrStatus({ key: "", progress: 0 });
     }
@@ -137,15 +141,21 @@ export default function DocumentLocker({
 
               {doc && (
                 <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white p-2">
-                  <img
-                    src={doc.dataUrl}
-                    alt={`${spec.label} preview`}
-                    className="h-11 w-11 shrink-0 rounded-md border border-slate-200 object-cover"
-                  />
+                  {doc.mimeType === "application/pdf" ? (
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-rose-50 text-[10px] font-bold text-rose-700">
+                      PDF
+                    </div>
+                  ) : (
+                    <img
+                      src={doc.dataUrl}
+                      alt={`${spec.label} preview`}
+                      className="h-11 w-11 shrink-0 rounded-md border border-slate-200 object-cover"
+                    />
+                  )}
                   <div className="min-w-0 flex-1 text-[10px] text-slate-500">
                     <p className="truncate font-semibold text-slate-700">{doc.fileName}</p>
                     <p>
-                      {doc.width}×{doc.height}px · Original{" "}
+                      {doc.width > 0 ? `${doc.width}×${doc.height}px · ` : ""}Original{" "}
                       {Math.max(1, Math.round(doc.originalBytes / 1024))}KB →{" "}
                       <strong className="text-emerald-700">{doc.sizeKB}KB</strong>
                     </p>
@@ -199,7 +209,7 @@ export default function DocumentLocker({
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50">
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,application/pdf"
                     disabled={isResizing || isRunningOcr}
                     onChange={(e) => handleFileSelect(spec.key, e)}
                     className="sr-only"
