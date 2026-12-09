@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IdentityVault Autofill</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --navy: #1c2450;
+        --indigo: #3b55e6;
+        --indigo-soft: #eef4ff;
+        --border: #e2e8f0;
+        --muted: #64748b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        width: 340px;
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+          Arial, sans-serif;
+        color: #0f172a;
+        background: #f8fafc;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        background: var(--navy);
+        color: #fff;
+      }
+
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.12);
+        font-size: 15px;
+      }
+
+      .brand {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+
+      .tagline {
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.55);
+      }
+
+      main {
+        padding: 16px;
+      }
+
+      .summary {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #fff;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+
+      .summary strong {
+        display: block;
+        color: #0f172a;
+        font-size: 12px;
+      }
+
+      .dot {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        margin-top: 4px;
+        border-radius: 50%;
+        background: #cbd5e1;
+      }
+
+      .dot.ready {
+        background: #10b981;
+      }
+
+      button {
+        font: inherit;
+        cursor: pointer;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      #autofill {
+        width: 100%;
+        padding: 11px 14px;
+        background: var(--indigo);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      #autofill:hover {
+        background: #2f43bd;
+      }
+
+      #autofill:disabled {
+        background: #a5b4fc;
+        cursor: not-allowed;
+      }
+
+      #status {
+        min-height: 15px;
+        margin: 9px 2px 0;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+
+      #status.success {
+        color: #047857;
+      }
+
+      #status.error {
+        color: #be123c;
+      }
+
+      #status.warn {
+        color: #b45309;
+      }
+
+      details {
+        margin-top: 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #fff;
+        overflow: hidden;
+      }
+
+      summary {
+        padding: 9px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--navy);
+        cursor: pointer;
+        list-style: none;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      summary::after {
+        content: "⌄";
+        float: right;
+        color: var(--muted);
+      }
+
+      details[open] summary::after {
+        content: "⌃";
+      }
+
+      .panel {
+        padding: 0 12px 12px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 104px;
+        padding: 8px 9px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+        line-height: 1.5;
+        resize: vertical;
+        color: #1e293b;
+        background: #f8fafc;
+      }
+
+      textarea:focus {
+        outline: 2px solid #bfd4fe;
+        border-color: var(--indigo);
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .row button {
+        flex: 1;
+        padding: 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+
+      #save {
+        background: var(--indigo-soft);
+        border-color: #bfd4fe;
+        color: #2f43bd;
+      }
+
+      #save:hover {
+        background: #dbe7fe;
+      }
+
+      #clear {
+        background: #fff;
+        border-color: var(--border);
+        color: var(--muted);
+      }
+
+      #clear:hover {
+        background: #f1f5f9;
+      }
+
+      .hint {
+        margin: 8px 0 0;
+        font-size: 10px;
+        line-height: 1.45;
+        color: #94a3b8;
+      }
+
+      .footer {
+        margin: 14px 2px 0;
+        font-size: 10px;
+        line-height: 1.5;
+        color: #94a3b8;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="mark">🛡️</span>
+      <div>
+        <div class="brand">IdentityVault</div>
+        <div class="tagline">Safe government form autofill</div>
+      </div>
+    </header>
+
+    <main>
+      <div class="summary">
+        <span id="profileDot" class="dot"></span>
+        <div id="profileSummary">Checking for a saved profile…</div>
+      </div>
+
+      <button id="autofill" type="button">Autofill Form</button>
+      <p id="status" role="status"></p>
+
+      <details id="profilePanel">
+        <summary>Extension profile</summary>
+        <div class="panel">
+          <textarea
+            id="profileJson"
+            spellcheck="false"
+            placeholder='{ "fullName": "Asha Verma", "dob": "1995-04-12", ... }'
+          ></textarea>
+          <div class="row">
+            <button id="save" type="button">Save profile</button>
+            <button id="clear" type="button">Clear</button>
+          </div>
+          <p class="hint">
+            Paste the JSON copied from the IdentityVault web app. It is stored only
+            in chrome.storage.local on this device.
+          </p>
+        </div>
+      </details>
+
+      <p class="footer">
+        Fills text boxes only — never submits. Review every value and enter the OTP
+        yourself.
+      </p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

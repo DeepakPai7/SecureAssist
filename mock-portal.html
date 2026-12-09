@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Election Commission of India — New Voter ID Application</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 18px;
+        background: #d9d9d9;
+        color: #000;
+        font-family: "Times New Roman", Times, serif;
+        font-size: 15px;
+      }
+
+      .page {
+        width: 760px;
+        max-width: 100%;
+        margin: 0 auto;
+        background: #fff;
+        border: 2px solid #7a0000;
+      }
+
+      .topbar {
+        background: #7a0000;
+        color: #fff;
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+
+      .topbar a {
+        color: #ffe680;
+      }
+
+      .banner {
+        padding: 14px 12px 10px;
+        border-bottom: 3px double #7a0000;
+        text-align: center;
+      }
+
+      .banner img {
+        display: none;
+      }
+
+      .emblem {
+        font-size: 26px;
+        line-height: 1;
+      }
+
+      h1 {
+        margin: 5px 0 2px;
+        font-size: 21px;
+        color: #7a0000;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: normal;
+        font-style: italic;
+      }
+
+      marquee {
+        display: block;
+        margin-top: 8px;
+        color: #b30000;
+        font-size: 12px;
+      }
+
+      .ticker {
+        border-bottom: 1px solid #bbb;
+        background: #ffffe0;
+        padding: 4px 0;
+      }
+
+      .content {
+        padding: 12px;
+      }
+
+      .instruction {
+        margin: 0 0 10px;
+        padding: 7px 9px;
+        border: 1px dashed #7a0000;
+        background: #fff7f7;
+        font-size: 12px;
+      }
+
+      .instruction b {
+        color: #b30000;
+      }
+
+      table.form {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #999;
+      }
+
+      table.form td {
+        border: 1px solid #bbb;
+        padding: 6px 8px;
+        vertical-align: top;
+      }
+
+      table.form td.label {
+        width: 34%;
+        background: #efefef;
+        font-weight: bold;
+        font-size: 13px;
+      }
+
+      .req {
+        color: #c00000;
+      }
+
+      table.form input[type="text"] {
+        width: 95%;
+        padding: 4px;
+        border: 1px inset #999;
+        background: #fdfdf5;
+        font-family: "Times New Roman", Times, serif;
+        font-size: 14px;
+      }
+
+      table.form textarea {
+        width: 95%;
+        padding: 4px;
+        border: 1px inset #999;
+        background: #fdfdf5;
+        font-family: "Times New Roman", Times, serif;
+        font-size: 14px;
+      }
+
+      table.form select {
+        padding: 3px;
+        border: 1px inset #999;
+        font-family: "Times New Roman", Times, serif;
+      }
+
+      .small {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: normal;
+        color: #555;
+      }
+
+      .buttons {
+        margin-top: 12px;
+        text-align: center;
+      }
+
+      button {
+        font-family: "Times New Roman", Times, serif;
+        font-size: 14px;
+        padding: 5px 14px;
+        border: 2px outset #bbb;
+        background: #e6e6e6;
+        cursor: pointer;
+      }
+
+      .submitbtn {
+        font-weight: bold;
+        color: #7a0000;
+      }
+
+      .note {
+        margin-top: 12px;
+        padding: 6px 8px;
+        border: 1px solid #c9a227;
+        background: #fffbe6;
+        font-size: 11px;
+      }
+
+      .footer {
+        margin-top: 14px;
+        border-top: 3px double #7a0000;
+        padding: 7px 10px;
+        background: #f2f2f2;
+        font-size: 10px;
+        color: #333;
+        text-align: center;
+      }
+
+      .blink {
+        animation: blink 1.2s step-end infinite;
+        color: #c00000;
+        font-weight: bold;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      .lastupdated {
+        font-size: 10px;
+        color: #666;
+        text-align: right;
+        padding: 2px 10px 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="topbar">
+        Government of India &nbsp;|&nbsp; Ministry of Law &amp; Justice &nbsp;|&nbsp;
+        <a href="#">Skip to Main Content</a> &nbsp;|&nbsp;
+        <a href="#">Screen Reader Access</a> &nbsp;|&nbsp; A- A A+
+      </div>
+
+      <div class="banner">
+        <div class="emblem">🇮🇳</div>
+        <h1>ELECTION COMMISSION OF INDIA</h1>
+        <h2>National Voters' Service Portal (NVSP) — Form 6</h2>
+        <div class="ticker">
+          <marquee scrollamount="4">
+            New Voter ID Application — Please fill all mandatory fields marked with *
+          </marquee>
+        </div>
+      </div>
+
+      <div class="content">
+        <p class="instruction">
+          <b>Important:</b> This is a demonstration portal built for testing the
+          IdentityVault autofill extension. Do <b>NOT</b> enter real personal data.
+          Fields use unstandardised IDs to imitate legacy government portals.
+        </p>
+
+        <form id="voterForm" action="#" method="post">
+          <table class="form">
+            <tbody>
+              <tr>
+                <td colspan="2" style="background: #7a0000; color: #fff; font-weight: bold; font-size: 13px">
+                  PART A — APPLICANT DETAILS
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">
+                  Full Name of Applicant <span class="req">*</span>
+                  <span class="small">(As per Aadhaar / Class 10 certificate)</span>
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    id="txt_fname_99"
+                    name="q1"
+                    maxlength="60"
+                  />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">Father's / Husband's Name <span class="req">*</span></td>
+                <td>
+                  <input type="text" id="txt_rel_name_7" name="q2" maxlength="60" />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">
+                  Date of Birth <span class="req">*</span>
+                  <span class="small">(DD/MM/YYYY)</span>
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    id="dob_val_abc"
+                    name="q3"
+                    size="18"
+                    placeholder="__/__/____"
+                  />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">Gender <span class="req">*</span></td>
+                <td>
+                  <select id="cmb_g_01" name="q4">
+                    <option value="">--Select--</option>
+                    <option value="M">Male</option>
+                    <option value="F">Female</option>
+                    <option value="O">Other</option>
+                  </select>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">
+                  Aadhaar Number <span class="req">*</span>
+                  <span class="small">(12 digit, no spaces)</span>
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    id="aadhaar_form_v2"
+                    name="q5"
+                    size="20"
+                    maxlength="12"
+                  />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">
+                  Mobile Number <span class="req">*</span>
+                  <span class="small">(For OTP verification)</span>
+                </td>
+                <td>
+                  <input type="text" id="mobNo_txt_x" name="q6" size="15" maxlength="10" />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">
+                  Complete Residential Address <span class="req">*</span>
+                </td>
+                <td>
+                  <textarea id="addr_line_full_88" name="q7" rows="3" cols="45"></textarea>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="label">PIN Code <span class="req">*</span></td>
+                <td>
+                  <input type="text" id="pin_0909" name="q8" size="8" maxlength="6" />
+                </td>
+              </tr>
+
+              <tr>
+                <td colspan="2" style="background: #efefef; font-size: 11px">
+                  <span class="blink">Note:</span> Incomplete applications will be
+                  rejected without notice. Keep your documents ready.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="buttons">
+            <button type="reset">Reset</button>
+            &nbsp;&nbsp;
+            <button type="submit" class="submitbtn">Submit Application</button>
+          </div>
+        </form>
+
+        <div class="note">
+          <b>Declaration:</b> I hereby declare that the particulars given above are
+          true and correct to the best of my knowledge. I understand that furnishing
+          false information is punishable under the Representation of the People Act,
+          1950. <i>(Best viewed in Internet Explorer 8 at 1024×768 resolution.)</i>
+        </div>
+      </div>
+
+      <div class="lastupdated">Last Updated: 14-Aug-2009 11:42 AM</div>
+
+      <div class="footer">
+        © 2009 Election Commission of India. All rights reserved. Queries:
+        <a href="#">webmaster@eci-demo.example</a><br />
+        Hosted by NIC. This page is optimised for Internet Explorer 6.0 and above.
+      </div>
+    </div>
+  </body>
+</html>
